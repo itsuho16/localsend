@@ -1,0 +1,34 @@
+name: iOS Duo Build
+on:
+  push:
+    branches: [duo-adaptation]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select latest Xcode 27
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_27*.app /Applications/Xcode.app 2>/dev/null | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Build unsigned IPA
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry ../LocalSend-duo.ipa Payload
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: duo-build-${{ github.run_number }}
+          files: LocalSend-duo.ipa
